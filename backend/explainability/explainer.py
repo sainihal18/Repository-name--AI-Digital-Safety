@@ -22,6 +22,14 @@ _RECOMMENDATION_MAP: Dict[str, List[str]] = {
     "reward_manipulation": ["Unexpected prizes or rewards you didn't enter for are a classic scam pattern."],
     "risky_download_extension": ["Do not download or open the file this URL points to."],
     "ip_address_host": ["Be cautious of links that use a raw IP address instead of a normal domain name."],
+    "suspicious_keywords": ["Do not log in or submit sensitive information on this page — the URL contains high-risk verification/account keywords."],
+    "no_https": ["This link uses unencrypted HTTP — never enter passwords, OTPs, or banking details on an unencrypted site."],
+    "url_shortener": ["Avoid opening shortened links from unverified senders until you confirm the final destination."],
+    "excessive_subdomains": ["Inspect the main domain carefully — excessive subdomains are often used to disguise phishing URLs."],
+    "at_symbol_obfuscation": ["Do not open this URL — the '@' character can be used to mask the real destination host."],
+    "financial_pressure": ["Do not transfer money or authorize payments under pressure; verify independently first."],
+    "impersonation": ["Verify the sender's identity via an official app or published helpline before responding."],
+    "threat_punishment": ["Legitimate authorities and banks do not issue sudden arrest or suspension threats via SMS links."],
 }
 
 _GENERIC_LOW_RISK = ["No strong scam indicators were found, but always stay cautious with unexpected messages or links."]

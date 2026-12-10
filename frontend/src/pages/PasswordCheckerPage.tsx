@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, ShieldAlert, ShieldCheck, Eye, EyeOff, Zap, AlertTriangle, CheckCircle } from 'lucide-react';
 import { api } from '@/services/api';

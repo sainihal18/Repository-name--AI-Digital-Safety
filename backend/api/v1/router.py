@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from backend.api.v1.endpoints import (
     analysis, feedback, health, model_info, sms, statistics, threat_intel, url, image,
     password, scanner, honeypot, vault,
-    email, qr, darkweb, copilot,
+    email, qr, darkweb, copilot, scans,
 )
 
 api_router = APIRouter()
@@ -27,3 +27,4 @@ api_router.include_router(email.router, prefix="/api/v1", tags=["Email Forensics
 api_router.include_router(qr.router, prefix="/api/v1", tags=["QR Scanner"])
 api_router.include_router(darkweb.router, prefix="/api/v1", tags=["Dark Web"])
 api_router.include_router(copilot.router, prefix="/api/v1", tags=["Copilot"])
+api_router.include_router(scans.router, prefix="/api/v1", tags=["TRUSTRA Scan Investigations"])

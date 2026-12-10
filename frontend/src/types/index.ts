@@ -1,6 +1,23 @@
-export type Verdict = 'SAFE' | 'LOW RISK' | 'UNKNOWN' | 'SUSPICIOUS' | 'HIGH RISK' | 'CRITICAL';
+﻿export type Verdict = 'SAFE' | 'LOW RISK' | 'UNKNOWN' | 'SUSPICIOUS' | 'HIGH RISK' | 'CRITICAL';
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type ScamCategory = 'PHISHING' | 'FINANCIAL_SCAM' | 'MALWARE' | 'SPAM' | 'SAFE' | 'UNCATEGORIZED';
+export type ScamCategory =
+  | 'PHISHING'
+  | 'FINANCIAL_SCAM'
+  | 'MALWARE'
+  | 'SPAM'
+  | 'SAFE'
+  | 'UNCATEGORIZED'
+  | 'BANKING_KYC_PHISHING'
+  | 'OTP_CREDENTIAL_PHISHING'
+  | 'PRIZE_REWARD_SCAM'
+  | 'IMPERSONATION'
+  | 'DELIVERY_SCAM'
+  | 'JOB_SCAM'
+  | 'INVESTMENT_SCAM'
+  | 'PAYMENT_SCAM'
+  | 'ACCOUNT_SUSPENSION_SCAM'
+  | 'GENERAL_SPAM'
+  | 'UNKNOWN';
 
 export interface Evidence {
   type: string;
@@ -57,7 +74,7 @@ export interface ThreatIntelResult {
 export interface AnalysisReport {
   analysis_id: string;
   timestamp: string;
-  input_type: 'SMS' | 'URL' | 'IMAGE';
+  input_type: 'SMS' | 'URL' | 'IMAGE' | 'SCREENSHOT' | 'QR_CODE';
   verdict: Verdict;
   risk_score: number;
   confidence: number;
@@ -90,7 +107,10 @@ export interface StatisticsResponse {
   total_scans: number;
   sms_scans: number;
   url_scans: number;
+  screenshot_scans?: number;
+  qr_scans?: number;
   high_risk_count: number;
+  critical_count?: number;
   suspicious_count: number;
   unknown_count: number;
   low_risk_count: number;
@@ -110,8 +130,6 @@ export interface ModelInfoResponse {
 export interface ThreatIntelStatusResponse {
   sources: ThreatIntelResult[];
 }
-
-// ── Phase 9: Advanced Sub-System Types ──────────────────────────────────────
 
 export interface PasswordAnalysis {
   score: number;
@@ -177,8 +195,6 @@ export interface VaultListEntry {
   stored_at: string;
 }
 
-// ── Phase 11: God-Tier Pro Modules ──────────────────────────────────────────
-
 export interface EmailAnalysisResult {
   subject: string;
   sender: string;
@@ -212,11 +228,152 @@ export interface DarkWebScanResult {
   breaches: BreachRecord[];
 }
 
+export interface FlowchartNode {
+  id: string;
+  label: string;
+  detail: string;
+  status: 'info' | 'safe' | 'warning' | 'high' | 'critical' | string;
+}
+
+export interface FlowchartEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface FlowchartData {
+  title: string;
+  nodes: FlowchartNode[];
+  edges: FlowchartEdge[];
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  reasoning_steps?: string[];
+  flowchart?: FlowchartData | null;
+  follow_up_questions?: string[];
+  suggested_actions?: string[];
+  detected_analysis?: {
+    type: string;
+    verdict: string;
+    risk_score: number;
+    confidence: number;
+    category: string;
+  } | null;
 }
 
 export interface CopilotResponse {
   reply: string;
+  reasoning_steps?: string[];
+  flowchart?: FlowchartData | null;
+  follow_up_questions?: string[];
+  suggested_actions?: string[];
+  detected_analysis?: {
+    type: string;
+    verdict: string;
+    risk_score: number;
+    confidence: number;
+    category: string;
+  } | null;
+}
+
+export interface ContextQuestion {
+  id: string;
+  text: string;
+  type: string;
+}
+
+export interface SMSAnalyzeResponseWithQuestions {
+  analysis_id: string;
+  message: string;
+  sender?: string;
+  sms_class: string;
+  extracted_entities: Record<string, any>;
+  safe_signals: Record<string, any>;
+  questions: ContextQuestion[];
+  ml_score: number;
+  rule_score: number;
+}
+
+export interface SMSContextAnalyzeRequest {
+  analysis_id: string;
+  message: string;
+  sender?: string;
+  sms_class: string;
+  extracted_entities: Record<string, any>;
+  safe_signals: Record<string, any>;
+  ml_score: number;
+  rule_score: number;
+  answers: Record<string, string>;
+}
+
+export interface AgentQuestion {
+  id: string;
+  text: string;
+  type: string;
+  options: string[];
+  why_asked?: string;
+  reason?: string;
+  related_evidence_ids?: string[];
+  uncertainty_addressed?: string;
+  impact_on_next_step?: string;
+  priority?: string;
+  answer_type?: string;
+}
+
+export interface SpecialistFinding {
+  agent_name: string;
+  summary: string;
+  evidence_refs: string[];
+  uncertainties: string[];
+  latency_ms: number;
+}
+
+export interface VerificationReport {
+  verified: boolean;
+  supported_claims: string[];
+  rejected_or_unverified_claims: string[];
+  contradictions: string[];
+  prompt_injection_detected: boolean;
+}
+
+export interface AgentChatResponse {
+  scan_id: string;
+  conversation_id: string;
+  scan_type: string;
+  state: string;
+  reply: string;
+  investigation_summary?: string;
+  investigation_status?: string;
+  confirmed_findings?: string[];
+  unverified_information?: string[];
+  verified_evidence_summary: string[];
+  evidence_against_verdict: string[];
+  unverified_items: string[];
+  recommended_actions: string[];
+  suggested_questions: string[];
+  follow_up_questions: AgentQuestion[];
+  specialists: SpecialistFinding[];
+  verification?: VerificationReport | null;
+  flowchart?: FlowchartData | null;
+  used_openai: boolean;
+  ai_disclaimer: string;
+}
+
+export interface ScanInvestigationResponse {
+  scan_id: string;
+  conversation_id: string;
+  scan_type: 'SMS' | 'URL' | 'SCREENSHOT' | string;
+  state: string;
+  sanitized_preview: string;
+  ocr_confidence?: number | null;
+  original_report: AnalysisReport;
+  updated_report?: AnalysisReport | null;
+  evidence_bundle: Record<string, any>;
+  context_answers: Record<string, string>;
+  questions: AgentQuestion[];
+  suggested_questions: string[];
+  initial_copilot_message?: AgentChatResponse | null;
+  created_at: string;
 }

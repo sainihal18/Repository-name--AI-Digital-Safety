@@ -150,6 +150,18 @@ def check_external_link(text: str) -> Dict:
     }
 
 
+def check_digital_arrest_impersonation(text: str) -> Dict:
+    hits = _count_hits(text, p.DIGITAL_ARREST_PATTERNS)
+    return {
+        "type": "digital_arrest_extortion",
+        "fired": len(hits) > 0,
+        "severity": "HIGH",
+        "description": "Message exhibits 'Digital Arrest' law-enforcement extortion tactics (CBI/TRAI/ED impersonation).",
+        "matched_terms": hits,
+        "strength": 95 if len(hits) >= 2 else (80 if hits else 0),
+    }
+
+
 ALL_CHECKS = [
     check_urgency,
     check_fear_intimidation,
@@ -161,6 +173,7 @@ ALL_CHECKS = [
     check_kyc_banking,
     check_threat_punishment,
     check_external_link,
+    check_digital_arrest_impersonation,
 ]
 
 

@@ -17,8 +17,9 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
-MAX_REQUEST_SIZE_BYTES = int(os.getenv("MAX_REQUEST_SIZE_BYTES", "20000"))
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "120"))
+MAX_REQUEST_SIZE_BYTES = int(os.getenv("MAX_REQUEST_SIZE_BYTES", "50000"))
+MAX_UPLOAD_SIZE_BYTES = int(os.getenv("MAX_UPLOAD_SIZE_BYTES", "10485760"))  # 10 MB for screenshots/QR
 
 
 def get_cors_allowed_origins() -> list:
@@ -59,10 +60,12 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > self.max_bytes:
+        content_type = (request.headers.get("content-type") or "").lower()
+        limit = MAX_UPLOAD_SIZE_BYTES if "multipart/form-data" in content_type else self.max_bytes
+        if content_length and int(content_length) > limit:
             return JSONResponse(
                 status_code=413,
-                content={"error": f"Request body exceeds {self.max_bytes} byte limit."},
+                content={"error": f"Request body exceeds {limit} byte limit."},
             )
         return await call_next(request)
 

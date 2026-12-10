@@ -23,6 +23,7 @@ class Verdict(str, Enum):
     UNKNOWN = "UNKNOWN"
     SUSPICIOUS = "SUSPICIOUS"
     HIGH_RISK = "HIGH RISK"
+    CRITICAL = "CRITICAL"   # Confirmed malicious or extreme multi-source evidence (Phase 1)
 
 
 class Severity(str, Enum):

@@ -10,7 +10,8 @@ thresholds:
   low_risk_max: 34        # 0-34   -> LOW RISK
   unknown_max: 49          # 35-49  -> UNKNOWN (only when evidence is weak, see logic below)
   suspicious_max: 74       # 50-74  -> SUSPICIOUS
-  # 75-100 -> HIGH RISK
+  high_risk_max: 84        # 75-84  -> HIGH RISK
+  critical_min: 85         # 85-100 -> CRITICAL (extreme multi-source evidence or confirmed TI malicious)
 
 unknown_logic:
   # All three must be true simultaneously for a forced UNKNOWN verdict,

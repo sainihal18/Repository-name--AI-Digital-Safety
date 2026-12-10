@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Shield, Mail, Link as LinkIcon, Camera, Phone, QrCode, ArrowRight, Activity, Globe, Database, Bug, FileText, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CircularRiskScore from '@/components/CircularRiskScore';

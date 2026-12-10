@@ -85,7 +85,7 @@ def test_phishing_url_is_elevated_risk(url, url_analyzer, monkeypatch):
     monkeypatch.setenv("THREAT_INTEL_ENABLED", "false")
     report = url_analyzer.analyze(url)
     assert report.risk_score > 30
-    assert report.verdict in (Verdict.SUSPICIOUS, Verdict.HIGH_RISK)
+    assert report.verdict in (Verdict.SUSPICIOUS, Verdict.HIGH_RISK, Verdict.CRITICAL)
 
 def test_sms_report_has_explainability_field(sms_analyzer):
     msg = "URGENT! Your bank account has been suspended. Verify OTP now."

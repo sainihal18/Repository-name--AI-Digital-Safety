@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Scan, Shield, AlertTriangle, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { api } from '@/services/api';

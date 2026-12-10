@@ -80,17 +80,84 @@ class SMSAnalyzer(BaseAnalyzer):
             rule_score=rule_result["rule_score"],
             fired_rule_count=rule_result["fired_count"],
             threat_intel_known_malicious=None,
-            threat_intel_available=False,  # threat intel applies to URLs; SMS relies on rules+ML
+            threat_intel_available=False,
         )
         limitations.extend(risk.explanation)
 
         evidence = [Evidence(**e) for e in rule_result["evidence"]]
+
+        # -----------------------------------------------------------------------
+        # Phase 1: Embedded URL analysis
+        # If the SMS contains URLs, analyze the first one with URLAnalyzer and
+        # fuse its evidence + risk into the SMS report.  A lazy import is used to
+        # avoid a circular-import error (URLAnalyzer -> SMSAnalyzer would cycle).
+        # -----------------------------------------------------------------------
+        url_risk_score: int = 0
+        url_evidence: list = []
+        embedded_url_analyzed: str | None = None
+
+        if entities["urls"]:
+            try:
+                from backend.analyzers.url_analyzer import URLAnalyzer  # lazy import
+                _url_analyzer = URLAnalyzer()
+                embedded_url_analyzed = entities["urls"][0]
+                url_report = _url_analyzer.analyze(embedded_url_analyzed)
+                url_risk_score = url_report.risk_score
+                # Pull high/medium severity URL evidence into the SMS report
+                url_evidence = [
+                    e for e in url_report.evidence
+                    if e.severity in ("HIGH", "MEDIUM")
+                ]
+                if url_risk_score > 40:
+                    limitations.append(
+                        f"Embedded URL '{embedded_url_analyzed}' was analyzed separately "
+                        f"and scored {url_risk_score}/100 — see extracted_urls for details."
+                    )
+            except Exception as exc:
+                logger.warning("Embedded URL analysis failed: %s", exc)
+
+        # Blend URL risk into SMS risk score (URL evidence can only raise, never lower it)
+        if url_risk_score > 0:
+            blended_score = min(100, int(risk.risk_score * 0.7 + url_risk_score * 0.3))
+        else:
+            blended_score = risk.risk_score
+
+        if "digital_arrest_extortion" in fired_types:
+            blended_score = max(blended_score, 80)
+
+        # Merge URL evidence with SMS evidence (deduplicate by description)
+        seen_descriptions = {e.description for e in evidence}
+        for ue in url_evidence:
+            if ue.description not in seen_descriptions:
+                evidence.append(ue)
+                seen_descriptions.add(ue.description)
+
+        # Re-derive verdict from blended score using same thresholds as risk engine
+        from backend.risk.risk_config import load_risk_config
+        _cfg = load_risk_config()
+        _t = _cfg["thresholds"]
+        if blended_score <= _t["low_risk_max"]:
+            from backend.models.enums import Verdict
+            final_verdict = Verdict.LOW_RISK
+        elif blended_score <= _t["unknown_max"] and risk.verdict.value == "UNKNOWN":
+            from backend.models.enums import Verdict
+            final_verdict = Verdict.UNKNOWN
+        elif blended_score <= _t["suspicious_max"]:
+            from backend.models.enums import Verdict
+            final_verdict = Verdict.SUSPICIOUS
+        elif blended_score <= _t.get("high_risk_max", 84):
+            from backend.models.enums import Verdict
+            final_verdict = Verdict.HIGH_RISK
+        else:
+            from backend.models.enums import Verdict
+            final_verdict = Verdict.CRITICAL
+
         scam_dna = compute_sms_scam_dna(rule_result["raw_results"])
         attack_chain = build_sms_attack_chain(fired_types)
         recommendations = build_recommendations(evidence)
         category = classify_category(fired_types)
 
-        # Phase 2: build the explainability block
+        # Explainability block
         top_ml_features: list = []
         if self._model is not None and hasattr(self._model, "top_features_for_text"):
             try:
@@ -98,14 +165,14 @@ class SMSAnalyzer(BaseAnalyzer):
                     preprocessed.normalized_text, top_k=5
                 )
             except Exception:
-                pass  # explainability must never break the analysis pipeline
+                pass
 
         explainability = Explainability(
             flagged_reasons=build_why_flagged(evidence),
             top_ml_features=top_ml_features,
             rule_score=rule_result["rule_score"],
             ml_score=int(round(ml_scam_proba * 100)),
-            fusion_method="weighted_average",
+            fusion_method="weighted_average_with_url_blend" if url_risk_score > 0 else "weighted_average",
             threat_intel_contributed=False,
         )
 
@@ -113,8 +180,8 @@ class SMSAnalyzer(BaseAnalyzer):
             analysis_id=uuid.uuid4().hex,
             timestamp=datetime.now(timezone.utc),
             input_type="SMS",
-            verdict=risk.verdict,
-            risk_score=risk.risk_score,
+            verdict=final_verdict,
+            risk_score=blended_score,
             confidence=risk.confidence,
             category=category,
             evidence=evidence,

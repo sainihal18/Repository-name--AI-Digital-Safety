@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldAlert, Activity, ArrowRight, Zap, Target, Lock, Shield, Database, Terminal, Scan, Globe, Mail } from 'lucide-react';

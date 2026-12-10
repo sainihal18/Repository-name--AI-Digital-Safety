@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Globe, RefreshCw, Wifi, WifiOff, Shield, AlertTriangle } from 'lucide-react';
 import { api } from '@/services/api';

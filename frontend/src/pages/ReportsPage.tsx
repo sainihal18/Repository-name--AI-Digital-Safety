@@ -1,4 +1,4 @@
-import RevealOnScroll from '@/components/RevealOnScroll';
+﻿import RevealOnScroll from '@/components/RevealOnScroll';
 import CyberBackground from '@/components/CyberBackground';
 import { Download, PieChart, Activity, ExternalLink } from 'lucide-react';
 

@@ -104,3 +104,50 @@ class SystemEvent(Base):
     timestamp = Column(DateTime, default=datetime.utcnow)
     event = Column(String(64), nullable=False)
     detail_json = Column(Text, nullable=True)
+
+
+class ScanInvestigation(Base):
+    """Persistent scan-isolated investigation record for SMS, URL, and Screenshot Copilots."""
+    __tablename__ = "scan_investigations"
+
+    scan_id = Column(String(32), primary_key=True, default=new_id)
+    scan_type = Column(String(16), nullable=False, index=True)  # SMS | URL | SCREENSHOT
+    owner_token = Column(String(64), nullable=False, index=True, default="public_demo")
+    state = Column(String(32), nullable=False, default="SCAN_COMPLETED")
+
+    input_hash = Column(String(64), nullable=False)
+    sanitized_preview = Column(String(500), nullable=False, default="")
+    ocr_confidence = Column(Float, nullable=True)
+
+    original_report_json = Column(Text, nullable=False)
+    updated_report_json = Column(Text, nullable=True)
+    evidence_json = Column(Text, nullable=False, default="{}")
+    context_answers_json = Column(Text, nullable=False, default="{}")
+
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AgentConversation(Base):
+    """Scan-isolated Copilot conversation session."""
+    __tablename__ = "agent_conversations"
+
+    conversation_id = Column(String(32), primary_key=True, default=new_id)
+    scan_id = Column(String(32), nullable=False, unique=True, index=True)
+    scan_type = Column(String(16), nullable=False)
+    owner_token = Column(String(64), nullable=False, index=True, default="public_demo")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AgentMessage(Base):
+    """Individual message within a scan-isolated Copilot conversation."""
+    __tablename__ = "agent_messages"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    conversation_id = Column(String(32), nullable=False, index=True)
+    scan_id = Column(String(32), nullable=False, index=True)
+    role = Column(String(16), nullable=False)  # user | assistant
+    content = Column(Text, nullable=False)
+    structured_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

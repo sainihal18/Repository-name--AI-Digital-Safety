@@ -114,7 +114,11 @@ def check_brand_impersonation(hostname: str) -> Dict:
 
 def check_suspicious_keywords(url: str) -> Dict:
     lower = url.lower()
-    hits = [kw for kw in p.URL_SUSPICIOUS_KEYWORDS if kw in lower]
+    hits = [
+        kw
+        for kw in p.URL_SUSPICIOUS_KEYWORDS
+        if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", lower)
+    ]
     return {
         "type": "suspicious_keywords",
         "fired": len(hits) > 0,

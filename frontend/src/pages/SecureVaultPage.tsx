@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Unlock, KeyRound, Database, Copy, Check, Trash2, Download, Upload } from 'lucide-react';
 import { api } from '@/services/api';

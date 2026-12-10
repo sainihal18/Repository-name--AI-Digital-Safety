@@ -79,6 +79,16 @@ def compute_risk(
     total_weight = sum(w for _, w in components)
     weighted = sum(v * w for v, w in components) / total_weight if total_weight > 0 else rule_score
 
+    # --- ML calibration guard -------------------------------------------
+    # If the rule engine fired 0 rules AND threat intel is unavailable,
+    # the ML model is the ONLY signal. A single overfit model without any
+    # corroborating deterministic evidence should not push a verdict past
+    # SUSPICIOUS (score 74). This prevents complex but legitimate URLs
+    # (e.g. https://developer.mozilla.org/en-US/docs/...) being condemned
+    # by an ML model that learned URL-complexity as a phishing proxy.
+    if fired_rule_count == 0 and not threat_intel_available and ml_available:
+        weighted = min(weighted, 49)   # cap at top of UNKNOWN band; rules must corroborate SUSPICIOUS+
+
     # Explicit, explained threat-intel override rather than a silent hard
     # override: known-malicious always pushes risk up, but the reasoning
     # is recorded, and other evidence isn't discarded.
@@ -125,8 +135,15 @@ def compute_risk(
         explanation.append("Risk score falls in the ambiguous band — evidence is inconclusive.")
     elif risk_score <= thresholds["suspicious_max"]:
         verdict = Verdict.SUSPICIOUS
-    else:
+    elif risk_score <= thresholds.get("high_risk_max", 84):
         verdict = Verdict.HIGH_RISK
+    else:
+        # CRITICAL: score >= critical_min (85+) — extreme multi-source evidence
+        verdict = Verdict.CRITICAL
+        explanation.append(
+            f"Risk score {risk_score}/100 with convergent multi-source evidence — "
+            "treat as confirmed high-threat."
+        )
 
     reason = None if verdict != Verdict.UNKNOWN else "Ambiguous risk score band"
     return RiskResult(

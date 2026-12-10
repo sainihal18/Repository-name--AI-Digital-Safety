@@ -5,6 +5,7 @@
     "lib": ["ES2022", "DOM"],
     "module": "esnext",
     "types": ["vite/client"],
+    "skipLibCheck": true,
     /* Path aliases */
     "paths": {
       "@/*": ["./src/*"]

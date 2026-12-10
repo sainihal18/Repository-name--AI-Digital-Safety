@@ -133,6 +133,8 @@ class URLAnalyzer(BaseAnalyzer):
 
     def _run_model(self, url: str):
         proba = self._model.predict_proba([url])[0]
-        scam_proba = float(proba[1])
+        # In this dataset label=0=malicious, label=1=safe.
+        # Therefore: P(scam) = proba[0], raw model confidence = max(proba).
+        scam_proba = float(proba[0])
         confidence_raw = float(max(proba))
         return scam_proba, confidence_raw

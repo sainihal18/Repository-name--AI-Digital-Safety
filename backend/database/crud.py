@@ -64,12 +64,15 @@ def get_history(db: Session, limit: int = 100) -> List[dict]:
     for r in records:
         try:
             report_data = json.loads(r.report_json) if r.report_json else {}
-            # Use data from the JSON if available for richer UI, fallback to DB columns
-            scam_dna = report_data.get("scam_dna", [])
-            attack_chain = report_data.get("attack_chain", [])
-            evidence = report_data.get("evidence", {})
-            suspicious_terms = report_data.get("suspicious_terms", [])
-            extracted_urls = report_data.get("extracted_urls", [])
+            scam_dna = report_data.get("scam_dna") or {}
+            attack_chain = report_data.get("attack_chain") or []
+            evidence = report_data.get("evidence") or []
+            suspicious_terms = report_data.get("suspicious_terms") or []
+            extracted_urls = report_data.get("extracted_urls") or []
+            recommended_actions = report_data.get("recommended_actions") or []
+            explainability = report_data.get("explainability")
+            limitations = report_data.get("limitations") or []
+            threat_intelligence = report_data.get("threat_intelligence") or []
 
             out.append({
                 "analysis_id": r.analysis_id,
@@ -83,7 +86,11 @@ def get_history(db: Session, limit: int = 100) -> List[dict]:
                 "attack_chain": attack_chain,
                 "evidence": evidence,
                 "suspicious_terms": suspicious_terms,
-                "extracted_urls": extracted_urls
+                "extracted_urls": extracted_urls,
+                "recommended_actions": recommended_actions,
+                "explainability": explainability,
+                "limitations": limitations,
+                "threat_intelligence": threat_intelligence,
             })
         except Exception:
             continue
@@ -108,7 +115,9 @@ def get_statistics(db: Session) -> dict:
     if total == 0:
         return {
             "total_scans": 0, "sms_scans": 0, "url_scans": 0,
-            "high_risk_count": 0, "suspicious_count": 0, "unknown_count": 0,
+            "screenshot_scans": 0, "qr_scans": 0,
+            "high_risk_count": 0, "critical_count": 0,
+            "suspicious_count": 0, "unknown_count": 0,
             "low_risk_count": 0, "average_risk_score": 0.0,
             "false_positive_feedback": 0, "false_negative_feedback": 0,
             "top_categories": {},
@@ -116,7 +125,13 @@ def get_statistics(db: Session) -> dict:
 
     sms_scans = sum(1 for a in analyses if a.input_type == "SMS")
     url_scans = sum(1 for a in analyses if a.input_type == "URL")
-    verdict_counts = {"HIGH RISK": 0, "SUSPICIOUS": 0, "UNKNOWN": 0, "LOW RISK": 0}
+    screenshot_scans = sum(1 for a in analyses if a.input_type in ("SCREENSHOT", "IMAGE"))
+    qr_scans = sum(1 for a in analyses if a.input_type == "QR_CODE")
+
+    verdict_counts = {
+        "CRITICAL": 0, "HIGH RISK": 0, "SUSPICIOUS": 0,
+        "UNKNOWN": 0, "LOW RISK": 0, "SAFE": 0,
+    }
     for a in analyses:
         if a.verdict in verdict_counts:
             verdict_counts[a.verdict] += 1
@@ -132,10 +147,13 @@ def get_statistics(db: Session) -> dict:
         "total_scans": total,
         "sms_scans": sms_scans,
         "url_scans": url_scans,
-        "high_risk_count": verdict_counts["HIGH RISK"],
+        "screenshot_scans": screenshot_scans,
+        "qr_scans": qr_scans,
+        "high_risk_count": verdict_counts["HIGH RISK"] + verdict_counts["CRITICAL"],
+        "critical_count": verdict_counts["CRITICAL"],
         "suspicious_count": verdict_counts["SUSPICIOUS"],
         "unknown_count": verdict_counts["UNKNOWN"],
-        "low_risk_count": verdict_counts["LOW RISK"],
+        "low_risk_count": verdict_counts["LOW RISK"] + verdict_counts["SAFE"],
         "average_risk_score": round(sum(a.risk_score for a in analyses) / total, 2),
         "false_positive_feedback": fp,
         "false_negative_feedback": fn,

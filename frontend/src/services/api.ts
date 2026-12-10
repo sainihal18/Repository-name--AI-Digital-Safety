@@ -1,20 +1,38 @@
-import axios from 'axios';
-import type { AnalysisReport, HealthResponse } from '../types';
+﻿import axios from 'axios';
+import type {
+  AgentChatResponse,
+  AnalysisReport,
+  CopilotResponse,
+  HealthResponse,
+  ScanInvestigationResponse,
+} from '../types';
 
-const API_BASE = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL}/api/v1`
-  : 'http://localhost:8000/api/v1';
-const ROOT_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+function getSessionToken(): string {
+  try {
+    let token = localStorage.getItem('trustra_session_token');
+    if (!token) {
+      token = `sess_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+      localStorage.setItem('trustra_session_token', token);
+    }
+    return token;
+  } catch {
+    return 'public_demo';
+  }
+}
+
+const BASE_HOST = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const API_BASE = BASE_HOST ? `${BASE_HOST}/api/v1` : '/api/v1';
+const ROOT_URL = BASE_HOST;
 
 const apiClient = axios.create({
   baseURL: API_BASE,
   headers: {
     'Content-Type': 'application/json',
+    'X-Session-Token': getSessionToken(),
   },
   timeout: 60000,
 });
 
-// Response interceptor for error handling
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -27,6 +45,16 @@ apiClient.interceptors.response.use(
 export const api = {
   health: async (): Promise<HealthResponse> => {
     const res = await axios.get(`${ROOT_URL}/health`, { timeout: 5000 });
+    return res.data;
+  },
+
+  analyzeSmsInitial: async (message: string, sender?: string) => {
+    const res = await apiClient.post('/analyze/sms', { message, sender });
+    return res.data;
+  },
+
+  analyzeSmsContext: async (req: any): Promise<AnalysisReport> => {
+    const res = await apiClient.post<AnalysisReport>('/analyze/sms/context', req);
     return res.data;
   },
 
@@ -81,8 +109,6 @@ export const api = {
     return res.data;
   },
 
-  // ── Phase 9: Advanced Sub-Systems ─────────────────────────────────────────
-
   analyzePassword: async (password: string) => {
     const res = await apiClient.post('/analyze/password', { password });
     return res.data;
@@ -115,8 +141,6 @@ export const api = {
     return res.data;
   },
 
-  // ── Phase 11: God-Tier Pro Modules ──────────────────────────────────────
-
   analyzeEmail: async (raw_email: string) => {
     const res = await apiClient.post('/analyze/email', { raw_email });
     return res.data;
@@ -131,13 +155,82 @@ export const api = {
     return res.data;
   },
 
+  analyzeQrPayload: async (payload: string): Promise<AnalysisReport> => {
+    const res = await apiClient.post<AnalysisReport>('/analyze/qr-payload', { payload });
+    return res.data;
+  },
+
   monitorDarkWeb: async (email: string) => {
     const res = await apiClient.post('/monitor/darkweb', { email });
     return res.data;
   },
 
-  copilotChat: async (message: string, history: any[], context?: string) => {
-    const res = await apiClient.post('/copilot/chat', { message, history, context });
+  copilotChat: async (
+    message: string,
+    history: Array<{ role: string; content: string }>,
+    context?: string
+  ): Promise<CopilotResponse> => {
+    const res = await apiClient.post<CopilotResponse>('/copilot/chat', { message, history, context });
+    return res.data;
+  },
+
+  // ── TRUSTRA AI Scan-Isolated Multi-Agent Copilots ──
+
+  createSmsScan: async (message: string, sender?: string): Promise<ScanInvestigationResponse> => {
+    const res = await apiClient.post<ScanInvestigationResponse>('/scans/sms', { message, sender });
+    return res.data;
+  },
+
+  createUrlScan: async (url: string): Promise<ScanInvestigationResponse> => {
+    const res = await apiClient.post<ScanInvestigationResponse>('/scans/url', { url });
+    return res.data;
+  },
+
+  createScreenshotScan: async (
+    file?: File | null,
+    ocrText?: string,
+    ocrConfidence?: number
+  ): Promise<ScanInvestigationResponse> => {
+    const formData = new FormData();
+    if (file) formData.append('file', file);
+    if (ocrText) formData.append('ocr_text', ocrText);
+    if (ocrConfidence !== undefined) formData.append('ocr_confidence', String(ocrConfidence));
+    const res = await apiClient.post<ScanInvestigationResponse>('/scans/screenshot', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  submitScanAnswers: async (
+    scanId: string,
+    answers: Record<string, string>
+  ): Promise<ScanInvestigationResponse> => {
+    const res = await apiClient.post<ScanInvestigationResponse>(`/scans/${scanId}/agent/answer`, {
+      answers,
+    });
+    return res.data;
+  },
+
+  scanAgentChat: async (
+    scanId: string,
+    message: string,
+    signal?: AbortSignal
+  ): Promise<AgentChatResponse> => {
+    const res = await apiClient.post<AgentChatResponse>(
+      `/scans/${scanId}/agent/chat`,
+      { message },
+      { signal }
+    );
+    return res.data;
+  },
+
+  getScanAgentHistory: async (scanId: string) => {
+    const res = await apiClient.get(`/scans/${scanId}/agent/history`);
+    return res.data;
+  },
+
+  resetScanAgentHistory: async (scanId: string) => {
+    const res = await apiClient.post(`/scans/${scanId}/agent/reset`);
     return res.data;
   },
 };

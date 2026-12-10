@@ -194,7 +194,10 @@ class StatisticsResponse(BaseModel):
     total_scans: int
     sms_scans: int
     url_scans: int
+    screenshot_scans: int = 0
+    qr_scans: int = 0
     high_risk_count: int
+    critical_count: int = 0
     suspicious_count: int
     unknown_count: int
     low_risk_count: int
@@ -213,3 +216,31 @@ class HealthResponse(BaseModel):
     version: str
     models_loaded: bool
     database_ok: bool
+
+
+class ContextQuestion(BaseModel):
+    id: str
+    text: str
+    type: str  # e.g., YES_NO, YES_NO_NOTSURE
+
+class SMSAnalyzeResponseWithQuestions(BaseModel):
+    analysis_id: str
+    message: str
+    sender: Optional[str] = None
+    sms_class: str
+    extracted_entities: Dict[str, Any]
+    safe_signals: Dict[str, Any]
+    questions: List[ContextQuestion]
+    ml_score: int
+    rule_score: int
+
+class SMSContextAnalyzeRequest(BaseModel):
+    analysis_id: str
+    message: str
+    sender: Optional[str] = None
+    sms_class: str
+    extracted_entities: Dict[str, Any]
+    safe_signals: Dict[str, Any]
+    ml_score: int
+    rule_score: int
+    answers: Dict[str, str]  # e.g., {"otp_q1": "YES"}

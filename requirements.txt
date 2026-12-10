@@ -30,3 +30,7 @@ shap==0.46.0
 
 # --- Reporting ---
 matplotlib==3.9.3
+
+# --- Multi-Agent & Environment ---
+openai>=1.68.0
+python-dotenv>=1.0.1

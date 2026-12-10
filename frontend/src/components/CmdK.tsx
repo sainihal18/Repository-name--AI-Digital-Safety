@@ -24,7 +24,9 @@ export default function CmdK() {
   }, []);
 
   const commands = [
-    { name: 'Analyze Threat (SMS, URL, Image)', action: () => navigate('/analyze'), icon: Search },
+    { name: 'SMS Scanner (Context-Aware AI)', action: () => navigate('/scan/sms'), icon: Search },
+    { name: 'URL Scanner (Phishing Link Deep Scan)', action: () => navigate('/scan/url'), icon: Globe },
+    { name: 'Screenshot Scanner (OCR + AI)', action: () => navigate('/scan/image'), icon: Search },
     { name: 'View Live Dashboard', action: () => navigate('/dashboard'), icon: Activity },
     { name: 'Password Strength & Breach Check', action: () => navigate('/password-checker'), icon: Lock },
     { name: 'Live Honeypot Visualizer', action: () => navigate('/honeypot'), icon: Globe },

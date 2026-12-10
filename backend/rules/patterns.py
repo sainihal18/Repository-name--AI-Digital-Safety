@@ -1,7 +1,7 @@
-"""
+﻿"""
 Shared regex patterns and keyword lists.
 
-These lists are intentionally explicit and editable — the whole point of
+These lists are intentionally explicit and editable â€” the whole point of
 a rule engine (as opposed to a pure black-box model) is that a human can
 read, audit, and extend exactly what it looks for.
 """
@@ -22,7 +22,7 @@ PHONE_REGEX = re.compile(
 )
 
 CURRENCY_REGEX = re.compile(
-    r"(₹|\$|€|£|Rs\.?|INR|USD|EUR|GBP)\s?\d[\d,]*(\.\d+)?"
+    r"(?:\u20b9|\$|\u20ac|\u00a3|Rs\.?|INR|USD|EUR|GBP)\s?\d[\d,]*(\.\d+)?"
 )
 
 OTP_REGEX = re.compile(
@@ -114,4 +114,56 @@ PROTECTED_BRANDS = [
     "facebook", "instagram", "whatsapp", "chase", "wellsfargo",
     "bankofamerica", "hdfcbank", "icicibank", "sbi", "irs", "usps",
     "fedex", "dhl", "ups",
+]
+
+
+# --------------------------------------------------------------------------
+# India-specific scam pattern categories
+# --------------------------------------------------------------------------
+
+# DIGITAL ARREST - fastest growing scam in India 2025
+DIGITAL_ARREST_PATTERNS = [
+    'cbi officer', 'ed officer', 'enforcement directorate',
+    'digital arrest', 'you are under arrest',
+    'narcotics case', 'money laundering',
+    'do not tell anyone', 'stay on call',
+    'trai notice', 'your number used in crime',
+    'courier contains drugs', 'package detained customs',
+    'cyber crime branch', 'warrant issued',
+]
+
+# UPI SCAMS - India specific
+UPI_SCAM_PATTERNS = [
+    'collect request', 'upi collect',
+    'scan to receive money',
+    'gpay refund link', 'phonepe verification',
+    'paytm kyc link', 'bhim verification',
+    'upi id blocked', 'upi limit exceeded',
+]
+
+# INVESTMENT SCAMS - 76% of India cyber losses
+INVESTMENT_SCAM_PATTERNS = [
+    'guaranteed returns', 'guaranteed profit',
+    'double your money', 'risk free investment',
+    '100% profit', 'stock tips group',
+    'crypto trading group', 'telegram trading signal',
+    'whatsapp investment group',
+]
+
+# FAKE JOB SCAMS
+JOB_SCAM_PATTERNS = [
+    'work from home earn', 'part time job whatsapp',
+    'earn daily without investment',
+    'data entry job home',
+    'send your aadhaar to apply',
+    'registration fee required',
+]
+
+# LOAN SCAMS
+LOAN_SCAM_PATTERNS = [
+    'instant loan no documents',
+    'loan approved without cibil',
+    'processing fee required',
+    'pay advance to get loan',
+    'aadhaar based loan instant',
 ]

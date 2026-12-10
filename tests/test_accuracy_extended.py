@@ -50,7 +50,7 @@ async def test_sms_accuracy_battery():
     
     for idx, test_case in enumerate(SMS_TEST_CASES):
         req = SMSAnalyzeRequest(message=test_case["msg"])
-        report = await analyze_sms(req)
+        report = analyze_sms(req)
         
         valid_verdict = report.verdict in test_case["expected_verdict"]
         valid_score = test_case["min_score"] <= report.risk_score <= test_case["max_score"]
@@ -75,7 +75,7 @@ async def test_url_accuracy_battery():
     
     for idx, test_case in enumerate(URL_TEST_CASES):
         req = URLAnalyzeRequest(url=test_case["url"])
-        report = await analyze_url(req)
+        report = analyze_url(req)
         
         valid_verdict = report.verdict in test_case["expected_verdict"]
         valid_score = test_case["min_score"] <= report.risk_score <= test_case["max_score"]

@@ -24,6 +24,10 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
 
 
+# Ensure tables exist even when imported outside ASGI lifespan (e.g. bare TestClient)
+init_db()
+
+
 def get_db():
     db = SessionLocal()
     try:

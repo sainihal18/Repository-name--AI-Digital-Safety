@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Shield, AlertTriangle, ShieldCheck, Search, Activity, AlignLeft, ShieldAlert } from 'lucide-react';
 import { api } from '@/services/api';
