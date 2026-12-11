@@ -27,6 +27,7 @@ export default function ScreenshotAnalyzerPage() {
   const [loading, setLoading] = useState(false);
   const [stageLabel, setStageLabel] = useState('');
   const [extractedText, setExtractedText] = useState('');
+  const [manualOcrText, setManualOcrText] = useState('');
   const [ocrConfidence, setOcrConfidence] = useState<number | undefined>(undefined);
   const [investigation, setInvestigation] = useState<ScanInvestigationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +55,8 @@ export default function ScreenshotAnalyzerPage() {
 
   const analyzeScreenshot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) return;
+    const typedText = manualOcrText.trim();
+    if (!file && !typedText) return;
     setLoading(true);
     setError(null);
     setInvestigation(null);
@@ -62,21 +64,24 @@ export default function ScreenshotAnalyzerPage() {
     setOcrConfidence(undefined);
 
     try {
-      setStageLabel('Reading image & extracting visible text via OCR...');
-      let ocrText = '';
-      let conf: number | undefined = undefined;
-      try {
-        const Tesseract = (await import('tesseract.js')).default;
-        const result = await Tesseract.recognize(file, 'eng');
-        ocrText = (result.data?.text || '').trim();
-        if (typeof result.data?.confidence === 'number') {
-          conf = Math.round(result.data.confidence);
+      let ocrText = typedText;
+      let conf: number | undefined = typedText ? 100 : undefined;
+
+      if (!ocrText && file) {
+        setStageLabel('Reading image & extracting visible text via OCR...');
+        try {
+          const Tesseract = (await import('tesseract.js')).default;
+          const result = await Tesseract.recognize(file, 'eng');
+          ocrText = (result.data?.text || '').trim();
+          if (typeof result.data?.confidence === 'number') {
+            conf = Math.round(result.data.confidence);
+          }
+        } catch {
+          ocrText = '';
         }
-      } catch {
-        ocrText = '';
       }
 
-      if (ocrText.length >= 5) {
+      if (ocrText.length >= 1) {
         setExtractedText(ocrText);
         setOcrConfidence(conf);
       }
@@ -84,7 +89,7 @@ export default function ScreenshotAnalyzerPage() {
       setStageLabel('Initializing Screenshot AI Copilot & multi-agent analysis...');
       const inv = await api.createScreenshotScan(
         ocrText.length >= 5 ? null : file,
-        ocrText.length >= 5 ? ocrText : undefined,
+        ocrText.length >= 1 ? ocrText : undefined,
         conf
       );
       setInvestigation(inv);
@@ -151,17 +156,33 @@ export default function ScreenshotAnalyzerPage() {
             <p className="text-xs text-slate-500 mt-1">Accepted formats: PNG, JPG, JPEG, WEBP</p>
           </label>
 
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1.5">
+              Optional Screenshot OCR / Visible Text (paste if screenshot text is Hindi/Telugu or blurry)
+            </label>
+            <textarea
+              value={manualOcrText}
+              onChange={(e) => setManualOcrText(e.target.value)}
+              rows={2}
+              placeholder="e.g. Payment successful - ₹15,000 or visible text from the screenshot..."
+              className="w-full bg-surface-alt border border-border rounded-xl p-3 text-xs text-slate-200 resize-none outline-none focus:border-primary/50 transition-colors"
+            />
+          </div>
+
           <div className="flex justify-end items-center gap-2">
-            {file && (
+            {(file || manualOcrText) && (
               <button
                 type="button"
-                onClick={() => handleSelectFile(null)}
+                onClick={() => {
+                  handleSelectFile(null);
+                  setManualOcrText('');
+                }}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium border border-border text-slate-400 hover:text-danger hover:border-danger/40 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Remove
               </button>
             )}
-            <button type="submit" disabled={loading || !file} className="btn-primary">
+            <button type="submit" disabled={loading || (!file && !manualOcrText.trim())} className="btn-primary">
               Analyze Screenshot
             </button>
           </div>

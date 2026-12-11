@@ -26,7 +26,8 @@ _url_analyzer = URLAnalyzer()
 def analyze_sms(db: Session, message: str) -> AnalysisReport:
     clean = validate_sms_input(message)
     report = _sms_analyzer.analyze(clean)
-    crud.save_analysis(db, report, raw_content=clean)
+    if db is not None:
+        crud.save_analysis(db, report, raw_content=clean)
     log_event(logger, "analysis_completed", analysis_id=report.analysis_id,
               type="SMS", risk_score=report.risk_score, verdict=report.verdict.value)
     return report
@@ -35,7 +36,8 @@ def analyze_sms(db: Session, message: str) -> AnalysisReport:
 def analyze_url(db: Session, url: str) -> AnalysisReport:
     clean = validate_url_input(url)
     report = _url_analyzer.analyze(clean)
-    crud.save_analysis(db, report, raw_content=clean)
+    if db is not None:
+        crud.save_analysis(db, report, raw_content=clean)
     log_event(logger, "analysis_completed", analysis_id=report.analysis_id,
               type="URL", risk_score=report.risk_score, verdict=report.verdict.value)
     return report

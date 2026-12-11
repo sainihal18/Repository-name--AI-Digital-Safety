@@ -1,0 +1,15 @@
+{
+  "name": "sms-tfidf-logreg",
+  "model_type": "tfidf_logistic_regression",
+  "version": "sms-tfidf_logistic_regression-20260905T075414Z",
+  "config": {
+    "max_features": 8000,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "C": 1.0,
+    "class_weight": "balanced",
+    "random_state": 42
+  }
+}

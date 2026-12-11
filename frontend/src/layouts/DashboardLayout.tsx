@@ -52,25 +52,33 @@ const proNavItems = [
 export default function DashboardLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [health, setHealth] = useState<{ ok: boolean; checked: boolean }>({ ok: false, checked: false });
+  const [health, setHealth] = useState<{ ok: boolean; checked: boolean; waking: boolean }>({
+    ok: false,
+    checked: false,
+    waking: true,
+  });
   const location = useLocation();
 
-  // Health heartbeat (fast retry when offline, 30s interval when online)
+  // Health heartbeat (handles Render free-tier cold start gracefully before marking offline)
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
+    let fails = 0;
     const check = async () => {
       try {
         const res = await api.health();
         if (!cancelled) {
+          fails = 0;
           const ok = res.status === 'ok' || res.status === 'degraded';
-          setHealth({ ok, checked: true });
+          setHealth({ ok, checked: true, waking: false });
           timer = setTimeout(check, ok ? 30000 : 3000);
         }
       } catch {
         if (!cancelled) {
-          setHealth({ ok: false, checked: true });
-          timer = setTimeout(check, 3000);
+          fails += 1;
+          const waking = fails <= 4;
+          setHealth({ ok: false, checked: true, waking });
+          timer = setTimeout(check, 2500);
         }
       }
     };
@@ -203,12 +211,12 @@ export default function DashboardLayout() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
                 )}
                 <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  !health.checked ? 'bg-slate-500' : health.ok ? 'bg-success' : 'bg-danger'
+                  !health.checked ? 'bg-slate-500' : health.ok ? 'bg-success' : health.waking ? 'bg-warning animate-pulse' : 'bg-danger'
                 }`} />
               </span>
               {!collapsed && (
                 <span className="text-xs text-slate-500">
-                  {!health.checked ? 'Checking...' : health.ok ? 'API Online' : 'API Offline'}
+                  {!health.checked ? 'Checking...' : health.ok ? 'API Online' : health.waking ? 'Waking API...' : 'API Offline'}
                 </span>
               )}
             </div>

@@ -30,13 +30,27 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
     'X-Session-Token': getSessionToken(),
   },
-  timeout: 60000,
+  timeout: 90000,
 });
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    const message = error.response?.data?.detail || error.response?.data?.error || error.message || 'Network error';
+  async (error) => {
+    const config = error.config as any;
+    const isTransient =
+      error.code === 'ECONNABORTED' ||
+      (!error.response && error.message !== 'canceled' && error.name !== 'CanceledError');
+    if (isTransient && config && !config._retried) {
+      config._retried = true;
+      await new Promise((r) => setTimeout(r, 2000));
+      return apiClient.request(config);
+    }
+    const rawMsg =
+      error.response?.data?.detail || error.response?.data?.error || error.message || 'Network error';
+    const message =
+      error.code === 'ECONNABORTED' || String(rawMsg).toLowerCase().includes('timeout')
+        ? 'Backend server is taking longer to wake up. Please retry in a few seconds.'
+        : rawMsg;
     console.error('[API Error]', message);
     return Promise.reject(new Error(message));
   }
@@ -44,7 +58,7 @@ apiClient.interceptors.response.use(
 
 export const api = {
   health: async (): Promise<HealthResponse> => {
-    const res = await axios.get(`${ROOT_URL}/health`, { timeout: 5000 });
+    const res = await axios.get(`${ROOT_URL}/health`, { timeout: 15000 });
     return res.data;
   },
 

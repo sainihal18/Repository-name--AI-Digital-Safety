@@ -18,6 +18,10 @@ models/sms/*
 models/url/*
 !models/sms/.gitkeep
 !models/url/.gitkeep
+!models/sms/tfidf_logistic_regression/
+!models/sms/tfidf_logistic_regression/*
+!models/url/random_forest/
+!models/url/random_forest/*
 
 # Reports (generated, not source)
 reports/*.png
