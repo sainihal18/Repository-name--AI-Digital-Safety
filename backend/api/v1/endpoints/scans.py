@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from backend.analyzers.entity_extractor import extract_entities
 from backend.analyzers.image_analyzer import analyze_image
+from backend.analyzers.multilingual import analyze_multilingual
 from backend.analyzers.sms_classifier import classify_message_type
 from backend.database import crud, scan_crud
 from backend.database.session import get_db
@@ -50,11 +51,14 @@ def create_sms_scan_investigation(
     sms_class = classify_message_type(request.message)
     entities = extract_entities(request.message)
     safe_signals = check_safe_signals(request.message, request.sender or "")
+    ml_ctx = analyze_multilingual(request.message)
 
     evidence_bundle = {
         "sms_class": sms_class.value,
         "entities": entities,
         "safe_signals": safe_signals,
+        "detected_language": ml_ctx["detected_language"],
+        "multilingual": ml_ctx,
         "sender": request.sender or "",
         "extracted_urls": report.extracted_urls,
         "suspicious_terms": report.suspicious_terms,
@@ -279,9 +283,11 @@ async def create_screenshot_scan_investigation(
 
     report_dict = report.model_dump(mode="json")
     entities = extract_entities(raw_input) if clean_ocr else {}
+    ml_ctx = analyze_multilingual(clean_ocr) if clean_ocr else {"detected_language": "Unknown"}
     evidence_bundle = {
         "ocr_text": clean_ocr[:1200] if clean_ocr else "",
         "ocr_confidence": ocr_confidence,
+        "detected_language": ml_ctx["detected_language"],
         "entities": entities,
         "extracted_urls": report.extracted_urls,
         "suspicious_terms": report.suspicious_terms,

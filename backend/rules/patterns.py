@@ -13,7 +13,7 @@ import re
 
 URL_REGEX = re.compile(
     r"(https?://[^\s]+)|(\bwww\.[^\s]+)|(\b[a-zA-Z0-9-]+\.(?:com|net|org|info|biz|xyz|"
-    r"top|link|click|shop|online|site|live|vip|win|bank|pay)\b(?:/[^\s]*)?)",
+    r"top|link|click|shop|online|site|live|vip|win|bank|pay|co\.in|org\.in|gov\.in|net\.in)\b(?:/[^\s]*)?)",
     re.IGNORECASE,
 )
 
@@ -26,7 +26,7 @@ CURRENCY_REGEX = re.compile(
 )
 
 OTP_REGEX = re.compile(
-    r"\b(otp|one[\s-]?time[\s-]?password|verification code|security code)\b",
+    r"(?:\b(?:otp|one[\s-]?time[\s-]?password|verification code|security code)\b|ओटीपी|ఓటీపీ)",
     re.IGNORECASE,
 )
 
@@ -94,6 +94,7 @@ URL_SUSPICIOUS_KEYWORDS = [
     "confirm", "bank", "kyc", "wallet", "payment", "bonus", "prize",
     "reward", "password", "signin", "security", "unlock", "billing",
     "suspended", "recover", "support", "webscr", "authenticate",
+    "challan", "parivahan", "incometax", "refund", "bill",
 ]
 
 DOWNLOAD_EXTENSIONS = [
@@ -166,4 +167,23 @@ LOAN_SCAM_PATTERNS = [
     'processing fee required',
     'pay advance to get loan',
     'aadhaar based loan instant',
+]
+
+# APK MALWARE DROPPERS (CERT-In e-challan / gas bill / Parivahan)
+APK_MALWARE_PATTERNS = [
+    '.apk', 'rto challan.apk', 'mparivahan.apk', 'gas bill update.apk',
+    'install this app', 'download apk', 'challan app', 'update via apk',
+]
+
+# REMOTE ACCESS & DIALER CALL-FORWARDING TRAPS (DoT / Canara Bank advisory)
+REMOTE_ACCESS_AND_DIALER_PATTERNS = [
+    '*401#', '**21*', '*21*', '*#21#', 'anydesk', 'teamviewer',
+    'quicksupport', 'rustdesk', 'screen share', 'share your screen',
+]
+
+# ELECTRICITY DISCONNECTION & TAX REFUND LURES
+UTILITY_AND_TAX_PATTERNS = [
+    'power supply will be cut', 'cut off tonight',
+    'disconnected tonight', 'bill-update', 'income tax refund', 'it refund',
+    'enter upi pin to receive', 'enter pin to receive',
 ]

@@ -166,8 +166,84 @@ def generate_sms_questions(
 
     questions: List[AgentQuestion] = []
 
+    # 1a. Dropper APK Malware / Fake e-Challan / Parivahan / Bill App
+    if sms_class_str == SMSClass.APK_MALWARE_SCAM.value:
+        ev_apk = _find_evidence_ids(ev_map, "apk_malware_lure", "external_link_usage")
+        questions.extend([
+            _make_q(
+                qid="apk_installed",
+                text="Have you already downloaded or installed the .apk file or app mentioned in this message?",
+                reason="CERT-In warns that .apk files sent over SMS/WhatsApp (such as RTO Challan.apk or MParivahan.apk) steal banking OTPs and SMS.",
+                ev_ids=ev_apk,
+                uncertainty="Whether malicious dropper APK is already on the device.",
+                impact="YES triggers immediate malware removal, airplane-mode disconnect, and bank lock.",
+                answer_type="yes_no",
+            ),
+            _make_q(
+                qid="apk_source",
+                text="Did you check your official Parivahan / transport or utility portal directly instead of installing this file?",
+                reason="Indian government portals and banks never send installable .apk files over chat or SMS.",
+                ev_ids=ev_apk,
+                uncertainty="Whether the user verified through official portal.",
+                impact="Reinforces never opening SMS-delivered APK files.",
+                answer_type="yes_no_notsure",
+            ),
+        ])
+
+    # 1b. Remote Access / Dialer Call-Forwarding (*401# / AnyDesk / Screen Share)
+    elif sms_class_str == SMSClass.REMOTE_ACCESS_TRAP.value:
+        ev_rem = _find_evidence_ids(ev_map, "remote_access_dialer_trap")
+        questions.extend([
+            _make_q(
+                qid="remote_acted",
+                text="Have you already dialed a code like *401# / **21* or installed AnyDesk / TeamViewer / shared your screen?",
+                reason="Dialer codes like *401# silently forward your incoming OTP calls to an attacker's phone.",
+                ev_ids=ev_rem,
+                uncertainty="Whether call forwarding or remote access is active right now.",
+                impact="YES immediately provides ##002# disable code + 1930 escalation.",
+                answer_type="yes_no",
+            ),
+            _make_q(
+                qid="remote_who",
+                text="Did a caller claiming to be from a bank, courier, or electricity department instruct you to do this?",
+                reason="No genuine support team ever asks customers to dial *401# or install remote-desktop tools.",
+                ev_ids=ev_rem,
+                uncertainty="Caller pretext.",
+                impact="Confirms active social-engineering attack.",
+                answer_type="yes_no_notsure",
+            ),
+        ])
+
+    # 1c. Electricity Disconnection Tonight
+    elif sms_class_str == SMSClass.UTILITY_DISCONNECTION_SCAM.value:
+        ev_elec = _find_evidence_ids(ev_map, "utility_tax_upi_scam", "urgency", "external_link_usage")
+        questions.extend([
+            _make_q(
+                qid="elec_app",
+                text="Does your official electricity board app or recent bill show any pending arrears?",
+                reason="Scammers send 'power will be cut tonight' threats with fake numbers or links like bill-update domains.",
+                ev_ids=ev_elec,
+                uncertainty="Whether an actual unpaid electricity bill exists.",
+                impact="Confirms whether threat is completely fabricated.",
+                answer_type="yes_no_notsure",
+            ),
+            _make_q(
+                qid="elec_acted",
+                text=(
+                    f"Have you called {phone_numbers[0]} or opened the link / paid any amount?"
+                    if phone_numbers
+                    else "Have you called the number, clicked the link, or paid any amount?"
+                ),
+                reason="Victims calling the number are often tricked into installing remote-access apps or paying fake fees.",
+                ev_ids=ev_elec,
+                uncertainty="Exposure status.",
+                impact="YES triggers immediate containment and 1930 guidance.",
+                answer_type="yes_no",
+            ),
+        ])
+
     # 1. Bank account suspension / KYC threat
-    if sms_class_str == SMSClass.KYC_SCAM.value or (
+    elif sms_class_str == SMSClass.KYC_SCAM.value or (
         ("kyc" in lower or "account" in lower) and any(w in lower for w in ("block", "suspend", "expir", "freeze"))
     ):
         bank_label = company or "this bank"
@@ -414,8 +490,41 @@ def generate_sms_questions(
                 ),
             ])
 
-    # 6. Job / Investment / Loan / UPI / Government / Digital Arrest
-    elif sms_class_str in (SMSClass.JOB_SCAM.value, SMSClass.LOAN_SCAM.value, SMSClass.INVESTMENT_SCAM.value, SMSClass.UPI_PAYMENT.value):
+    # 6a. UPI Refund / Collect Request / Income Tax Refund
+    elif sms_class_str == SMSClass.UPI_PAYMENT.value:
+        ev_upi = _find_evidence_ids(ev_map, "utility_tax_upi_scam", "financial_pressure", "external_link_usage")
+        questions.extend([
+            _make_q(
+                qid="upi_pin_asked",
+                text="Does this message or caller ask you to enter your UPI PIN, scan a QR code, or approve a 'Collect Request' to receive a refund/payment?",
+                reason="DoT Advisory: Entering a UPI PIN or approving a collect request ALWAYS sends money OUT — you never enter a PIN to receive money.",
+                ev_ids=ev_upi,
+                uncertainty="Whether a PIN/collect trap is involved.",
+                impact="YES immediately confirms UPI refund/collect fraud.",
+                answer_type="yes_no_notsure",
+            ),
+            _make_q(
+                qid="upi_official",
+                text="Have you verified this refund or transaction independently inside your official UPI / Income Tax portal rather than through SMS links?",
+                reason="Official refunds credit automatically to your bank account without asking for PIN/OTP verification.",
+                ev_ids=ev_upi,
+                uncertainty="Independent portal verification.",
+                impact="Helps prevent fake tax/cashback phishing.",
+                answer_type="yes_no_notsure",
+            ),
+            _make_q(
+                qid="fin_clicked",
+                text="Have you already entered your UPI PIN, approved a collect request, or clicked a link?",
+                reason="Determines whether immediate 1930 helpline escalation is required.",
+                ev_ids=ev_upi,
+                uncertainty="User exposure state.",
+                impact="YES escalates immediately to 1930 reporting steps.",
+                answer_type="yes_no",
+            ),
+        ])
+
+    # 6. Job / Investment / Loan / Government
+    elif sms_class_str in (SMSClass.JOB_SCAM.value, SMSClass.LOAN_SCAM.value, SMSClass.INVESTMENT_SCAM.value):
         ev_fin = _find_evidence_ids(ev_map, "financial_pressure", "reward_manipulation", "impersonation")
         questions.extend([
             _make_q(

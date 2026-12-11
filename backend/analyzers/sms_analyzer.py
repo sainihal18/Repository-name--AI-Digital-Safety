@@ -18,10 +18,12 @@ import uuid
 from datetime import datetime, timezone
 
 from backend.analyzers.base_analyzer import BaseAnalyzer
+from backend.analyzers.multilingual import analyze_multilingual
 from backend.explainability.attack_chain import build_sms_attack_chain
 from backend.explainability.explainer import build_recommendations, build_why_flagged, classify_category
 from backend.models.schemas import AnalysisReport, Evidence, Explainability, ModelInfo
 from backend.rules.rule_engine import evaluate_sms
+from backend.rules.safe_signals import check_safe_signals
 from backend.rules.sms_rules import extract_entities
 from backend.risk.risk_engine import compute_risk
 from backend.risk.scam_dna import compute_sms_scam_dna
@@ -49,8 +51,13 @@ class SMSAnalyzer(BaseAnalyzer):
 
     def analyze(self, message: str) -> AnalysisReport:
         preprocessed = preprocess_sms(message)
+        ml_ctx = analyze_multilingual(preprocessed.raw_text)
+        safe_sigs = check_safe_signals(preprocessed.raw_text)
         rule_result = evaluate_sms(preprocessed.raw_text)
         entities = extract_entities(preprocessed.raw_text)
+        entities["detected_language"] = ml_ctx["detected_language"]
+        if ml_ctx["matched_cues"]:
+            entities["multilingual_cues"] = ml_ctx["matched_cues"][:6]
 
         fired_types = [r["type"] for r in rule_result["raw_results"] if r["fired"]]
 
@@ -58,10 +65,19 @@ class SMSAnalyzer(BaseAnalyzer):
             "This analysis is based on message text only; it cannot verify sender identity.",
             "A LOW RISK or UNKNOWN verdict is not a guarantee of safety.",
         ]
+        if ml_ctx["detected_language"] != "English":
+            limitations.append(
+                f"Detected language/script: {ml_ctx['detected_language']}. Multilingual rule and semantic normalization was applied."
+            )
 
         model_info = ModelInfo(name="none", version="none", type="rules_only")
         if self._model is not None:
-            ml_scam_proba, ml_confidence_raw = self._run_model(preprocessed.normalized_text)
+            ml_text = (
+                f"{preprocessed.normalized_text} {ml_ctx['normalized_english_hints']}"
+                if ml_ctx["normalized_english_hints"] and not safe_sigs["is_definitely_safe"]
+                else preprocessed.normalized_text
+            )
+            ml_scam_proba, ml_confidence_raw = self._run_model(ml_text)
             model_info = ModelInfo(
                 name=self._model.name, version=getattr(self._model, "version", "unversioned"),
                 type=self._model.model_type,
@@ -87,43 +103,53 @@ class SMSAnalyzer(BaseAnalyzer):
         evidence = [Evidence(**e) for e in rule_result["evidence"]]
 
         # -----------------------------------------------------------------------
-        # Phase 1: Embedded URL analysis
-        # If the SMS contains URLs, analyze the first one with URLAnalyzer and
-        # fuse its evidence + risk into the SMS report.  A lazy import is used to
-        # avoid a circular-import error (URLAnalyzer -> SMSAnalyzer would cycle).
+        # Phase 1 + Multi-URL Agent: Inspect EVERY extracted URL in the SMS
         # -----------------------------------------------------------------------
         url_risk_score: int = 0
         url_evidence: list = []
-        embedded_url_analyzed: str | None = None
+        url_threat_intel: list = []
 
         if entities["urls"]:
             try:
                 from backend.analyzers.url_analyzer import URLAnalyzer  # lazy import
                 _url_analyzer = URLAnalyzer()
-                embedded_url_analyzed = entities["urls"][0]
-                url_report = _url_analyzer.analyze(embedded_url_analyzed)
-                url_risk_score = url_report.risk_score
-                # Pull high/medium severity URL evidence into the SMS report
-                url_evidence = [
-                    e for e in url_report.evidence
-                    if e.severity in ("HIGH", "MEDIUM")
-                ]
-                if url_risk_score > 40:
-                    limitations.append(
-                        f"Embedded URL '{embedded_url_analyzed}' was analyzed separately "
-                        f"and scored {url_risk_score}/100 — see extracted_urls for details."
+                for embedded_url in entities["urls"][:5]:
+                    url_report = _url_analyzer.analyze(embedded_url)
+                    url_risk_score = max(url_risk_score, url_report.risk_score)
+                    url_evidence.extend(
+                        e for e in url_report.evidence if e.severity in ("HIGH", "MEDIUM")
                     )
+                    if url_report.threat_intelligence:
+                        url_threat_intel.extend(url_report.threat_intelligence)
+                    if url_report.risk_score > 40:
+                        limitations.append(
+                            f"Embedded URL '{embedded_url}' was analyzed separately "
+                            f"and scored {url_report.risk_score}/100 — see extracted_urls for details."
+                        )
             except Exception as exc:
                 logger.warning("Embedded URL analysis failed: %s", exc)
 
         # Blend URL risk into SMS risk score (URL evidence can only raise, never lower it)
         if url_risk_score > 0:
-            blended_score = min(100, int(risk.risk_score * 0.7 + url_risk_score * 0.3))
+            blended_score = min(100, int(max(risk.risk_score * 0.7 + url_risk_score * 0.3, url_risk_score * 0.85 if url_risk_score >= 70 else 0)))
         else:
             blended_score = risk.risk_score
 
-        if "digital_arrest_extortion" in fired_types:
-            blended_score = max(blended_score, 80)
+        # Strong Indian multi-vector attack escalations
+        if any(t in fired_types for t in ("digital_arrest_extortion", "apk_malware_lure", "remote_access_dialer_trap")):
+            blended_score = max(blended_score, 82)
+        elif "utility_tax_upi_scam" in fired_types and (entities["urls"] or entities["phone_numbers"]):
+            blended_score = max(blended_score, 78)
+
+        # Protect genuine multilingual/English OTPs carrying "do not share / valid for X mins"
+        # when NO scam link, APK, dialer trap, arrest threat, or fee demand is present
+        danger_types = {
+            "external_link_usage", "apk_malware_lure", "remote_access_dialer_trap",
+            "digital_arrest_extortion", "utility_tax_upi_scam", "threat_punishment",
+            "reward_manipulation", "financial_pressure",
+        }
+        if safe_sigs["is_definitely_safe"] and not (set(fired_types) & danger_types):
+            blended_score = min(blended_score, 32)
 
         # Merge URL evidence with SMS evidence (deduplicate by description)
         seen_descriptions = {e.description for e in evidence}
@@ -196,7 +222,7 @@ class SMSAnalyzer(BaseAnalyzer):
             feature_version=FEATURE_VERSION,
             risk_engine_version=RISK_ENGINE_VERSION,
             dataset_version=getattr(self._model, "dataset_version", None) if self._model else None,
-            threat_intelligence=[],
+            threat_intelligence=url_threat_intel,
             limitations=limitations,
             reason=risk.reason,
         )

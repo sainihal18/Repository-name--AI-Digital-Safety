@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Dict, List
 
+from backend.analyzers.multilingual import analyze_multilingual
 from backend.rules import patterns as p
 
 
@@ -151,14 +152,63 @@ def check_external_link(text: str) -> Dict:
 
 
 def check_digital_arrest_impersonation(text: str) -> Dict:
+    ml_ctx = analyze_multilingual(text)
     hits = _count_hits(text, p.DIGITAL_ARREST_PATTERNS)
+    if "digital_arrest" in ml_ctx["matched_categories"]:
+        hits = list(dict.fromkeys(hits + ml_ctx["matched_cues"]))
     return {
         "type": "digital_arrest_extortion",
         "fired": len(hits) > 0,
         "severity": "HIGH",
-        "description": "Message exhibits 'Digital Arrest' law-enforcement extortion tactics (CBI/TRAI/ED impersonation).",
-        "matched_terms": hits,
-        "strength": 95 if len(hits) >= 2 else (80 if hits else 0),
+        "description": "Message exhibits 'Digital Arrest' law-enforcement extortion tactics (CBI/TRAI/ED/Customs impersonation).",
+        "matched_terms": hits[:8],
+        "strength": 95 if len(hits) >= 2 else (82 if hits else 0),
+    }
+
+
+def check_apk_malware_lure(text: str) -> Dict:
+    ml_ctx = analyze_multilingual(text)
+    hits = _count_hits(text, p.APK_MALWARE_PATTERNS)
+    if "apk_malware" in ml_ctx["matched_categories"]:
+        hits = list(dict.fromkeys(hits + [c for c in ml_ctx["matched_cues"] if ".apk" in c or "apk" in c or "challan" in c or "ऐप" in c or "యాప్" in c or "చలాన్" in c or "चालान" in c]))
+    return {
+        "type": "apk_malware_lure",
+        "fired": len(hits) > 0,
+        "severity": "HIGH",
+        "description": "CERT-In Warning: Message pushes an .apk file or app install (e.g. e-Challan/Parivahan/Bill), a dropper malware tactic that steals SMS & OTPs.",
+        "matched_terms": hits[:6],
+        "strength": 96 if hits else 0,
+    }
+
+
+def check_remote_access_dialer_trap(text: str) -> Dict:
+    ml_ctx = analyze_multilingual(text)
+    hits = _count_hits(text, p.REMOTE_ACCESS_AND_DIALER_PATTERNS)
+    if "remote_access_dialer" in ml_ctx["matched_categories"]:
+        hits = list(dict.fromkeys(hits + ml_ctx["matched_cues"]))
+    return {
+        "type": "remote_access_dialer_trap",
+        "fired": len(hits) > 0,
+        "severity": "HIGH",
+        "description": "Message asks you to dial a call-forwarding code (*401#/**21*) or use AnyDesk/screen-sharing — scammers use this to intercept OTPs & calls.",
+        "matched_terms": hits[:6],
+        "strength": 95 if hits else 0,
+    }
+
+
+def check_utility_tax_upi_scam(text: str) -> Dict:
+    ml_ctx = analyze_multilingual(text)
+    hits = _count_hits(text, p.UTILITY_AND_TAX_PATTERNS + p.UPI_SCAM_PATTERNS)
+    for cat in ("electricity_disconnection", "upi_refund_or_collect", "kyc_suspension", "prize_job_investment"):
+        if cat in ml_ctx["matched_categories"] and ml_ctx["detected_language"] != "English":
+            hits = list(dict.fromkeys(hits + ml_ctx["matched_cues"]))
+    return {
+        "type": "utility_tax_upi_scam",
+        "fired": len(hits) > 0,
+        "severity": "HIGH" if len(hits) >= 2 else "MEDIUM",
+        "description": "Message uses common Indian scam lures (electricity disconnection tonight, UPI PIN-for-refund/collect, Tax refund, or urgent Hindi/Telugu KYC pressure).",
+        "matched_terms": hits[:8],
+        "strength": 90 if len(hits) >= 2 else (80 if hits else 0),
     }
 
 
@@ -174,13 +224,28 @@ ALL_CHECKS = [
     check_threat_punishment,
     check_external_link,
     check_digital_arrest_impersonation,
+    check_apk_malware_lure,
+    check_remote_access_dialer_trap,
+    check_utility_tax_upi_scam,
 ]
 
 
 def run_sms_rules(text: str) -> List[Dict]:
-    """Run every SMS rule and return only the results (fired or not) so the
-    caller can decide what becomes evidence vs. what feeds Scam DNA only."""
-    return [check(text) for check in ALL_CHECKS]
+    """Run every SMS rule across raw text + normalized Hindi/Hinglish/Telugu/Tenglish cues."""
+    ml_ctx = analyze_multilingual(text)
+    # Append English semantic glosses ONLY when non-English/Romanized threat cues matched,
+    # so existing English regexes (urgency, fear, financial, etc.) fire on Hindi/Telugu scams too.
+    enriched = (
+        f"{text} __ml_hints__ {ml_ctx['normalized_english_hints']}"
+        if ml_ctx["normalized_english_hints"]
+        else text
+    )
+    results = []
+    for check in ALL_CHECKS:
+        # Evaluate APK/dialer/digital/utility checks against raw text first, and general checks on enriched
+        target = text if check in (check_digital_arrest_impersonation, check_apk_malware_lure, check_remote_access_dialer_trap, check_utility_tax_upi_scam) else enriched
+        results.append(check(target))
+    return results
 
 
 def extract_entities(text: str) -> Dict:

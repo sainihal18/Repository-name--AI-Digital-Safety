@@ -30,6 +30,10 @@ _RECOMMENDATION_MAP: Dict[str, List[str]] = {
     "financial_pressure": ["Do not transfer money or authorize payments under pressure; verify independently first."],
     "impersonation": ["Verify the sender's identity via an official app or published helpline before responding."],
     "threat_punishment": ["Legitimate authorities and banks do not issue sudden arrest or suspension threats via SMS links."],
+    "digital_arrest_extortion": ["I4C Official Advisory: CBI, Police, ED, Customs, and Judges NEVER arrest or interrogate citizens on video calls. Hang up and call 1930."],
+    "apk_malware_lure": ["CERT-In Warning: NEVER install .apk files (e.g. e-Challan, Parivahan, Gas Bill) sent over SMS/WhatsApp — they steal SMS and banking OTPs."],
+    "remote_access_dialer_trap": ["NEVER dial call-forwarding codes (*401#, **21*) or install AnyDesk/TeamViewer/screen-share apps requested by a caller."],
+    "utility_tax_upi_scam": ["Entering a UPI PIN or scanning a QR sends money OUT — you NEVER enter a PIN to receive money or refunds. Verify utility bills only inside official apps."],
 }
 
 _GENERIC_LOW_RISK = ["No strong scam indicators were found, but always stay cautious with unexpected messages or links."]
@@ -66,6 +70,10 @@ def classify_category(fired_types: List[str]) -> ScamCategory:
         return ScamCategory.IMPERSONATION
     if "financial_pressure" in types:
         return ScamCategory.PAYMENT_SCAM
+    if "apk_malware_lure" in types or "remote_access_dialer_trap" in types or "digital_arrest_extortion" in types:
+        return ScamCategory.IMPERSONATION
+    if "utility_tax_upi_scam" in types:
+        return ScamCategory.PAYMENT_SCAM
     if types:
         return ScamCategory.GENERAL_SPAM
     return ScamCategory.UNKNOWN
@@ -83,5 +91,9 @@ def build_why_flagged(evidence: List[Evidence]) -> List[str]:
         "ip_address_host": "Raw IP address host", "at_symbol_obfuscation": "URL obfuscation",
         "no_https": "No HTTPS", "url_shortener": "URL shortener",
         "risky_download_extension": "Risky download type", "excessive_subdomains": "Excessive subdomains",
+        "digital_arrest_extortion": "Digital arrest extortion",
+        "apk_malware_lure": "APK dropper malware",
+        "remote_access_dialer_trap": "Dialer/remote-access trap",
+        "utility_tax_upi_scam": "Utility/Tax/UPI PIN scam",
     }
     return [label_map.get(e.type, e.type) for e in evidence]

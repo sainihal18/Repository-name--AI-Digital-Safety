@@ -72,25 +72,40 @@ def calculate_final_risk(
 
     context_weighted = user_context_score * 0.20
 
-    # 3. Safe signal adjustments
+    # 3. Safe signal adjustments (English + Hindi/Hinglish + Telugu/Tenglish)
     safe_adjustments = 0
-    safe_found = str(safe_signals.get("safe_signals_found", []))
+    safe_found = str(safe_signals.get("safe_signals_found", [])).lower()
 
-    if "do not share" in safe_found:
+    if any(
+        k in safe_found
+        for k in (
+            "do not share", "never share", "साझा न करें", "शेयर न करें", "न बताएं",
+            "షేర్ చేయవద్దు", "చెప్పకండి", "పంచుకోవద్దు", "share na karein", "share cheyyakandi",
+        )
+    ):
         safe_adjustments += EVIDENCE_WEIGHTS["safe_signal_do_not_share"]
         context_evidence.append("safe_signal_do_not_share")
 
-    if "valid for" in safe_found or "expires" in safe_found:
+    if any(
+        k in safe_found
+        for k in ("valid for", "expires", "मान्य है", "मान्य", "చెల్లుతుంది", "chellutundi", "manya hai")
+    ):
         safe_adjustments += EVIDENCE_WEIGHTS["safe_signal_expiry_time"]
         context_evidence.append("safe_signal_expiry_time")
+
+    if safe_signals.get("sender_is_registered") or safe_signals.get("sender_is_registered_header"):
+        safe_adjustments += EVIDENCE_WEIGHTS["sender_is_registered_header"]
+        context_evidence.append("sender_is_registered_header")
 
     if safe_signals.get("sender_is_suspicious"):
         safe_adjustments += EVIDENCE_WEIGHTS["sender_is_mobile_number"]
         context_evidence.append("sender_is_mobile_number")
 
     # 4. Critical overrides based on SMS class
-    if sms_class == "DIGITAL_ARREST_SCAM":
+    if sms_class in ("DIGITAL_ARREST_SCAM", "APK_MALWARE_SCAM", "REMOTE_ACCESS_TRAP"):
         safe_adjustments += EVIDENCE_WEIGHTS["digital_arrest_pattern"]
+    elif sms_class == "UTILITY_DISCONNECTION_SCAM":
+        safe_adjustments += 55
     elif sms_class == "PRIZE_LOTTERY_SCAM":
         if user_context_answers.get("prize_q1", "").upper() == "NO":
             safe_adjustments += EVIDENCE_WEIGHTS["prize_lottery_pattern"]

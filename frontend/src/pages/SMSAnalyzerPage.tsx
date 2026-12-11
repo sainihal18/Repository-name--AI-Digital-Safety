@@ -58,6 +58,34 @@ const DEMO_SMS_CASES = [
     message:
       'Congratulations! You have won Rs. 50,00,000 in Lucky Draw! Claim immediately by paying processing fee at http://claim-prize-reward.top',
   },
+  {
+    label: 'Hindi Safe Bank OTP (Test Case)',
+    badge: 'Safe Signal (HI)',
+    sender: 'SBIBNK',
+    message:
+      'आपका SBI लॉगिन ओटीपी 482910 है। यह 5 मिनट के लिए मान्य है। इसे किसी के साथ साझा न करें।',
+  },
+  {
+    label: 'Telugu Safe Bank OTP (Test Case)',
+    badge: 'Safe Signal (TE)',
+    sender: 'HDFCBK',
+    message:
+      'మీ HDFC బ్యాంక్ లాగిన్ ఓటీపీ 739204. ఇది 5 నిమిషాల వరకు చెల్లుతుంది. దీనిని ఎవరితోనూ షేర్ చేయవద్దు.',
+  },
+  {
+    label: 'Electricity Disconnection (India Scam)',
+    badge: 'High Risk',
+    sender: '+919820112233',
+    message:
+      'Dear Customer, Your electricity bill is due, Your power supply will be cut off tonight if you do not pay now: bill-update.co.in',
+  },
+  {
+    label: 'e-Challan APK Malware (CERT-In Alert)',
+    badge: 'Malware APK',
+    sender: '+917766554433',
+    message:
+      'Traffic Police Notice: Pending e-challan of Rs 2000. Download & install MParivahan.apk from http://rto-challan-pay.xyz/MParivahan.apk',
+  },
 ];
 
 export default function SMSAnalyzerPage() {
@@ -140,7 +168,7 @@ export default function SMSAnalyzerPage() {
           <MessageSquare className="w-6 h-6 text-primary" /> Message Scam Scanner & SMS AI Copilot
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Context-aware SMS & OTP analyzer paired with a dedicated, scan-isolated Multi-Agent SMS AI Copilot
+          Context-aware multilingual SMS & OTP analyzer (English, Hindi/Hinglish, Telugu/Tenglish) with Multi-Agent URL & Threat Investigation
         </p>
       </div>
 
@@ -287,9 +315,14 @@ export default function SMSAnalyzerPage() {
       {investigation && activeReport && !awaitingContext && !loading && (
         <div className="space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
               <Shield className="w-3.5 h-3.5 text-primary" />
               Scan ID: <span className="text-slate-400 font-mono">{investigation.scan_id}</span>
+              {investigation.evidence_bundle?.detected_language && (
+                <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/25 text-[11px] font-mono text-primary">
+                  Lang: {investigation.evidence_bundle.detected_language}
+                </span>
+              )}
               {originalReport && investigation.updated_report && (
                 <span className="ml-2 px-2 py-0.5 rounded bg-surface-alt border border-border text-[11px] font-mono text-slate-300">
                   Original: {originalReport.verdict} ({originalReport.risk_score}) → Updated: {activeReport.verdict} ({activeReport.risk_score})

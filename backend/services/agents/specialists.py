@@ -57,12 +57,21 @@ class InvestigatorAgent:
             against.append(f"Safe authentication phrase detected: '{s}'")
             refs.append("safe_signals")
 
-        if safe_signals.get("sender_is_registered_header"):
+        if safe_signals.get("sender_is_registered_header") or safe_signals.get("sender_is_registered"):
             against.append("Sender header matches registered commercial header format.")
             refs.append("sender_header")
         elif safe_signals.get("sender_is_suspicious"):
             supporting.append("[HIGH] Sender appears to be a 10-digit mobile number claiming bank/service alert.")
             refs.append("sender_header_suspicious")
+
+        detected_lang = evidence_bundle.get("detected_language")
+        if detected_lang and detected_lang != "English":
+            against_or_info = (
+                f"Detected language: {detected_lang} (multilingual rules applied)."
+            )
+            refs.append("language_detection")
+        else:
+            against_or_info = ""
 
         if scan_type == "SCREENSHOT":
             if ocr_confidence is not None and ocr_confidence < 75:
@@ -81,6 +90,7 @@ class InvestigatorAgent:
         summary = (
             f"Detection verdict is {verdict} ({score}/100, {category}). "
             f"Found {len(supporting)} risk indicator(s) and {len(against)} legitimate/safe signal(s)."
+            + (f" {against_or_info}" if against_or_info else "")
         )
         latency = int((time.perf_counter() - t0) * 1000)
 
