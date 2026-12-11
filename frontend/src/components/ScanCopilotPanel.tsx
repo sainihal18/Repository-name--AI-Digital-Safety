@@ -124,10 +124,12 @@ export default function ScanCopilotPanel({
     investigation.context_answers || {}
   );
   const abortRef = useRef<AbortController | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const chatListRef = useRef<HTMLDivElement>(null);
+  const shouldScrollChatRef = useRef(false);
 
   // Sync when a new scan_id arrives
   useEffect(() => {
+    shouldScrollChatRef.current = false;
     setPendingAnswers(investigation.context_answers || {});
     setCustomAnswerText('');
     if (investigation.initial_copilot_message) {
@@ -144,14 +146,22 @@ export default function ScanCopilotPanel({
     }
   }, [investigation.scan_id]);
 
+  // Only scroll inside the inner chat list when user sends a follow-up chat message;
+  // never call scrollIntoView so the outer page never jumps on scan load or question answers.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [turns, loading]);
+    if (!shouldScrollChatRef.current) return;
+    shouldScrollChatRef.current = false;
+    const container = chatListRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [turns]);
 
   const sendChat = async (promptText?: string) => {
     const text = (promptText ?? input).trim();
     if (!text || loading) return;
 
+    shouldScrollChatRef.current = true;
     setLastFailedPrompt(null);
     const userTurn: CopilotTurn = {
       id: `u-${Date.now()}`,
@@ -167,6 +177,7 @@ export default function ScanCopilotPanel({
 
     try {
       const resp = await api.scanAgentChat(investigation.scan_id, text, controller.signal);
+      shouldScrollChatRef.current = true;
       setTurns((prev) => [
         ...prev,
         {
@@ -435,7 +446,11 @@ export default function ScanCopilotPanel({
       </div>
 
       {/* Chat Messages */}
-      <div className="p-4 space-y-4 max-h-[520px] overflow-y-auto">
+      <div
+        ref={chatListRef}
+        style={{ overflowAnchor: 'none' }}
+        className="p-4 space-y-4 max-h-[520px] overflow-y-auto"
+      >
         {turns.length === 0 && (
           <div className="py-6 text-center text-xs text-slate-500">
             Conversation cleared. Ask any follow-up question about this {investigation.scan_type} scan ({activeReport.verdict}, {activeReport.risk_score}/100).
@@ -597,7 +612,6 @@ export default function ScanCopilotPanel({
             </button>
           </div>
         )}
-        <div ref={endRef} />
       </div>
 
       {/* Input Box */}

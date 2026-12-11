@@ -29,7 +29,7 @@ export default function HoneypotPage() {
   const [logs, setLogs] = useState<HoneypotLog[]>([]);
   const [connected, setConnected] = useState(false);
   const [paused, setPaused] = useState(false);
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const logsFeedRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const pausedRef = useRef(false);
 
@@ -64,10 +64,10 @@ export default function HoneypotPage() {
     return () => { ws.close(); };
   }, [connect]);
 
-  // Auto-scroll
+  // Auto-scroll strictly within the terminal log feed
   useEffect(() => {
-    if (!paused) {
-      logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!paused && logsFeedRef.current) {
+      logsFeedRef.current.scrollTop = logsFeedRef.current.scrollHeight;
     }
   }, [logs, paused]);
 
@@ -151,7 +151,7 @@ export default function HoneypotPage() {
         </div>
 
         {/* Log Feed */}
-        <div className="flex-1 overflow-y-auto p-4 font-mono text-xs leading-relaxed space-y-0.5 bg-[#0a0e1a]">
+        <div ref={logsFeedRef} style={{ overflowAnchor: 'none' }} className="flex-1 overflow-y-auto p-4 font-mono text-xs leading-relaxed space-y-0.5 bg-[#0a0e1a]">
           {logs.length === 0 ? (
             <div className="text-slate-600 text-center py-10">
               {connected ? 'Waiting for attack data...' : 'Connecting to honeypot stream...'}
@@ -181,7 +181,6 @@ export default function HoneypotPage() {
               );
             })
           )}
-          <div ref={logsEndRef} />
         </div>
       </div>
     </div>

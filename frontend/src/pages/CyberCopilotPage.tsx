@@ -137,7 +137,7 @@ export default function CyberCopilotPage() {
   const [loading, setLoading] = useState(false);
   const [openTraceIdx, setOpenTraceIdx] = useState<number | null>(null);
   const [attachedScan, setAttachedScan] = useState<AnalysisReport | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -152,7 +152,11 @@ export default function CyberCopilotPage() {
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length <= 1 && !loading) return;
+    const el = messagesRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages, loading]);
 
   const sendMessage = async (overrideText?: string) => {
@@ -273,7 +277,7 @@ export default function CyberCopilotPage() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+        <div ref={messagesRef} style={{ overflowAnchor: 'none' }} className="flex-1 overflow-y-auto p-5 space-y-6">
           {messages.map((msg, i) => (
             <div
               key={i}
@@ -388,7 +392,6 @@ export default function CyberCopilotPage() {
               </div>
             </div>
           )}
-          <div ref={bottomRef} />
         </div>
 
         {/* Input */}
